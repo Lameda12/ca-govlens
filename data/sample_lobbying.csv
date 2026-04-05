@@ -1,0 +1,16 @@
+lobbyist_id,lobbyist_name,firm,client,target_agency,bill_number,amount_spent,period,issue
+L-2024-001,Robert Chen,Capitol Strategies LLC,AquaTech Partners LLC,Department of Water Resources,SB 1089,125000,Q1 2024,Water infrastructure procurement
+L-2024-002,Maria Santos,Pacific Policy Group,MediServ Corp,Department of Health Care Services,AB 2234,210000,Q1 2024,Healthcare IT systems
+L-2024-003,James Wilson,Bay Area Advocates,CloudGov Systems,Department of Technology,SB 456,85000,Q1 2024,Cloud computing services
+L-2024-004,Patricia Lee,Southern CA Consulting,SecureOps Inc,Department of Corrections,AB 789,160000,Q1 2024,Prison security technology
+L-2024-005,David Kim,Northern Strategies Inc,EdTech Unlimited,Department of Education,SB 123,95000,Q1 2024,Educational technology
+L-2024-006,Robert Chen,Capitol Strategies LLC,AquaTech Partners LLC,Department of Water Resources,SB 1089,145000,Q2 2024,Water infrastructure procurement
+L-2024-007,Linda Martinez,Capital Connections,Caltrans Solutions Inc,Department of Transportation,AB 1234,175000,Q2 2024,Highway construction contracts
+L-2024-008,Maria Santos,Pacific Policy Group,MediServ Corp,Department of Health Care Services,AB 2234,230000,Q2 2024,Medi-Cal technology systems
+L-2024-009,Thomas Brown,Inland Empire Advocates,BioTech Diagnostics,Department of Public Health,SB 567,140000,Q2 2024,Public health equipment
+L-2024-010,James Wilson,Bay Area Advocates,CloudGov Systems,Department of Technology,AB 890,90000,Q2 2024,State cybersecurity
+L-2024-011,Patricia Lee,Southern CA Consulting,SecureOps Inc,Department of Corrections,AB 789,185000,Q2 2024,Corrections facility upgrades
+L-2024-012,David Kim,Northern Strategies Inc,EdTech Unlimited,Department of Education,AB 345,110000,Q2 2024,Virtual learning platforms
+L-2024-013,Susan Johnson,Sacramento Policy Works,Pacific Road Builders,Department of Transportation,SB 678,200000,Q2 2024,Interstate highway expansion
+L-2024-014,Michael Torres,Central Valley Advocates,DataAnalytics Pro,Department of Finance,AB 901,65000,Q2 2024,State budget analytics
+L-2024-015,Robert Chen,Capitol Strategies LLC,BlueWave Engineering,Department of Water Resources,SB 1089,80000,Q2 2024,Delta water consulting

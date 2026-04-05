@@ -1,0 +1,27 @@
+fiscal_year,department,category,amount,quarter,fund_type
+2023-24,Department of Transportation,Infrastructure,450000000,Q1,General Fund
+2023-24,Department of Health Care Services,Healthcare,1200000000,Q1,Federal Trust Fund
+2023-24,Department of Education,Education,890000000,Q1,General Fund
+2023-24,Department of Corrections,Public Safety,380000000,Q1,General Fund
+2023-24,Department of Water Resources,Natural Resources,210000000,Q1,Special Fund
+2023-24,Department of Technology,Administration,95000000,Q1,General Fund
+2023-24,Department of Finance,Administration,45000000,Q1,General Fund
+2023-24,Department of Public Health,Healthcare,320000000,Q1,Federal Trust Fund
+2023-24,Department of Transportation,Infrastructure,480000000,Q2,General Fund
+2023-24,Department of Health Care Services,Healthcare,1350000000,Q2,Federal Trust Fund
+2023-24,Department of Education,Education,920000000,Q2,General Fund
+2023-24,Department of Corrections,Public Safety,395000000,Q2,General Fund
+2023-24,Department of Water Resources,Natural Resources,280000000,Q2,Special Fund
+2023-24,Department of Technology,Administration,110000000,Q2,General Fund
+2023-24,Department of Finance,Administration,48000000,Q2,General Fund
+2023-24,Department of Public Health,Healthcare,290000000,Q2,Federal Trust Fund
+2023-24,Department of Parks,Natural Resources,65000000,Q2,Special Fund
+2023-24,Department of Motor Vehicles,Administration,120000000,Q2,Special Fund
+2023-24,Department of Transportation,Infrastructure,520000000,Q3,General Fund
+2023-24,Department of Health Care Services,Healthcare,1410000000,Q3,Federal Trust Fund
+2023-24,Department of Education,Education,960000000,Q3,General Fund
+2023-24,Department of Corrections,Public Safety,410000000,Q3,General Fund
+2023-24,Department of Water Resources,Natural Resources,340000000,Q3,Special Fund
+2023-24,Department of Transportation,Infrastructure,390000000,Q4,General Fund
+2023-24,Department of Health Care Services,Healthcare,1180000000,Q4,Federal Trust Fund
+2023-24,Department of Education,Education,780000000,Q4,General Fund
