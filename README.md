@@ -8,7 +8,42 @@ An open-source Streamlit dashboard that makes California state and local governm
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
 
-![CA GovLens Screenshot](https://via.placeholder.com/900x400/003865/FFFFFF?text=CA+GovLens+Dashboard)
+---
+
+## 🔑 Zero Cost to the Owner — Bring Your Own Key (BYOK)
+
+**CA GovLens costs nothing to run.** There are no server-side API keys, no paid tiers, and no secrets to configure.
+
+Users bring their own LLM API key, enter it in the sidebar once per session, and get full AI-powered analysis. Keys are stored **only in the browser session** (`st.session_state`) — never written to disk, never sent anywhere except directly to the chosen LLM provider.
+
+### Supported Providers
+
+| Provider | Model examples | Free tier? | Get a key |
+|----------|---------------|------------|-----------|
+| **Groq** (recommended) | `groq/llama3-70b-8192` | ✅ Yes | [console.groq.com](https://console.groq.com) |
+| **OpenAI** | `openai/gpt-4o-mini`, `openai/gpt-4o` | ❌ Paid | [platform.openai.com](https://platform.openai.com/api-keys) |
+| **Anthropic** | `anthropic/claude-3-haiku-20240307` | ❌ Paid | [console.anthropic.com](https://console.anthropic.com/settings/keys) |
+| **OpenRouter** | `openrouter/openai/gpt-4o-mini` | ✅ Free credits | [openrouter.ai/keys](https://openrouter.ai/keys) |
+| **DeepSeek** | `deepseek/deepseek-chat` | ✅ Very cheap | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
+| **Qwen / Alibaba** | `dashscope/qwen-turbo` | ✅ Free tier | [dashscope.aliyuncs.com](https://dashscope.aliyuncs.com) |
+| **Any LiteLLM model** | custom string | varies | [docs.litellm.ai/docs/providers](https://docs.litellm.ai/docs/providers) |
+
+**Recommended for free usage:** Groq gives you fast Llama-3-70B for free. OpenRouter lets you use GPT-4o and Claude models with free starter credits. DeepSeek is extremely cheap (~$0.001/1K tokens).
+
+### How to use Chinese models (Qwen via OpenRouter)
+
+```
+Provider: OpenRouter (100+ models)
+Model: openrouter/qwen/qwen-2-7b-instruct
+API Key: your OpenRouter key
+```
+
+Or use Dashscope directly:
+```
+Provider: Qwen / Alibaba (Dashscope)
+Model: dashscope/qwen-max
+API Key: your Dashscope key
+```
 
 ---
 
@@ -22,72 +57,62 @@ cd ca-govlens
 # 2. Install dependencies
 pip install -r requirements.txt
 
-# 3. Add your Groq API key (optional but recommended for AI features)
-cp .streamlit/secrets.toml.example .streamlit/secrets.toml
-# Edit .streamlit/secrets.toml and add your GROQ_API_KEY
-
-# 4. Run
+# 3. Run (no secrets file needed!)
 streamlit run app.py
 ```
 
-The app works **immediately on first run** using built-in sample data. Live API calls to Open FI$Cal and data.ca.gov are attempted automatically; sample data is used as fallback if they're unavailable.
+The app works **immediately on first run** using built-in sample data. Enter any LLM API key in the sidebar ⚙️ to enable AI features.
 
 ---
 
-## 🔑 Getting a Groq API Key (Free)
+## ☁️ One-Click Deploy to Streamlit Community Cloud
 
-Groq provides free API access to Llama-3-70B for fast, high-quality AI analysis:
+1. Fork this repo to your GitHub account
+2. Go to [share.streamlit.io](https://share.streamlit.io) → **New app**
+3. Select your fork, branch `master`, file `app.py`
+4. Click **Deploy** — no secrets configuration needed
+5. Share the URL — anyone can use it with their own API key
 
-1. Go to [console.groq.com](https://console.groq.com)
-2. Sign up for a free account
-3. Click **API Keys** → **Create API Key**
-4. Copy the key (starts with `gsk_...`)
-5. Paste it in `.streamlit/secrets.toml`:
-
-```toml
-GROQ_API_KEY = "gsk_your_key_here"
-```
-
-Without a key, CA GovLens still works — you get structured rule-based summaries instead of AI-powered analysis.
+**That's it.** The app costs you $0 to host and $0 to run.
 
 ---
 
 ## ✨ Features
 
 ### 📜 Tab 1: Bill & Legislation Summarizer
-- Enter any CA bill number (e.g. `SB 1`, `AB 100`, `SB 123`)
+- Enter any CA bill number (`SB 1`, `AB 100`, `SB 123`, etc.)
 - Fetches metadata from [leginfo.legislature.ca.gov](https://leginfo.legislature.ca.gov)
-- AI summarizes in plain English:
+- AI (via your key) summarizes in plain English:
   - What the bill actually does
-  - Who pays and how much
+  - Who pays and how much (fiscal impact)
   - Special interests and lobbying activity
   - Key changes from current law
   - How it affects everyday Californians
 - Cross-references CAL-ACCESS lobbying data for the specific bill
-- Optional ZIP code context for local impact
+- Optional ZIP code for local impact context
+- Works without AI key (shows structured summary)
 
 ### 💰 Tab 2: Spending & Procurement Explorer
 - Live data from [Open FI$Cal](https://open.fiscal.ca.gov/) and [data.ca.gov](https://data.ca.gov/)
-- Interactive filters by department, contract type, and minimum amount
-- AI anomaly detection flags:
-  - No-bid contracts above $1M
-  - Vendor concentration (>20% of total spend)
+- Interactive filters by department, contract type, minimum amount
+- Rule-based anomaly detection (always on, no key needed):
+  - No-bid contracts > $1M
+  - Vendor concentration > 20% of total spend
   - Repeat no-bid vendors
-- Charts: top vendors, competitive vs no-bid breakdown, spending by department/category/quarter
-- Full downloadable contract dataset (CSV)
+- AI enrichment (with key): natural language risk narrative
+- Charts: top vendors, competitive vs no-bid, spending by department/category/quarter
+- Downloadable CSV export
 
 ### 🕸️ Tab 3: Lobbying Mapper
 - Cross-references CAL-ACCESS lobbying filings with contracts awarded
-- Network graph (NetworkX + Plotly) showing: Lobbyist → Client → Agency → Bill
-- Influence scoring: who spent the most lobbying and what contracts did they win?
-- ROI ratio: contracts won per lobbying dollar spent
+- Network graph (NetworkX + Plotly): Lobbyist → Client → Agency → Bill
+- Influence scoring: lobbying ROI (contracts won per lobbying dollar)
 - Full searchable lobbying records table
 
 ### 🔔 Tab 4: Alerts & Dashboard Home
-- AI-generated daily red-flag brief (3 bullets, 30-second read)
-- Global search across all datasets (contracts, lobbying, spending)
+- Daily red-flag brief (AI-powered with key, rule-based without)
+- Global search across all datasets
 - Summary statistics and data overview
-- About section with data source links
 
 ---
 
@@ -95,21 +120,21 @@ Without a key, CA GovLens still works — you get structured rule-based summarie
 
 ```
 ca-govlens/
-├── app.py                    # Main Streamlit app (4 tabs)
-├── data_fetch.py             # Live API fetching with sample fallbacks
-├── analysis.py               # Groq AI: bill summaries, anomaly detection
+├── app.py                    # Main Streamlit app (4 tabs + BYOK sidebar)
+├── data_fetch.py             # Live API fetching with CSV fallbacks
+├── analysis.py               # LiteLLM BYOK: bill summaries, anomaly detection
 ├── graphs.py                 # Plotly charts + NetworkX graph
 ├── requirements.txt
 ├── .streamlit/
 │   ├── config.toml           # California blue theme
-│   └── secrets.toml.example  # API key template
+│   └── secrets.toml.example  # Empty — no secrets needed
 ├── data/
 │   ├── sample_contracts.csv  # 20 realistic CA contract records
 │   ├── sample_lobbying.csv   # 15 CAL-ACCESS style lobbying records
 │   └── sample_spending.csv   # Dept spending by quarter
 └── utils/
     ├── __init__.py
-    └── helpers.py            # Currency formatting, color palette, metric cards
+    └── helpers.py            # Currency formatting, metric cards
 ```
 
 ---
@@ -127,37 +152,12 @@ All data sources are **100% public** — no scraping, no proprietary APIs.
 
 ---
 
-## 🧠 How This Reverses Government Legibility
-
-Andrej Karpathy wrote about how AI can reverse the "legibility barrier" — the gap between data that is *technically public* and data that is *practically understandable*.
-
-California publishes enormous amounts of government data. But:
-
-- Budget documents are thousands of pages of tables
-- Contract databases require knowing the right queries
-- Lobbying filings are spread across dozens of PDFs
-- Bills are written in dense legal language with cross-references to dozens of prior statutes
-
-**CA GovLens closes this gap** by:
-
-1. **Fetching** public data automatically from official state APIs
-2. **Detecting** anomalies that would take a policy analyst days to find manually
-3. **Summarizing** bills in plain English a high-schooler can understand
-4. **Connecting** lobbying money to contracts won in a visual network graph
-5. **Briefing** residents daily on what their government spent and who benefited
-
-The goal isn't to make government look bad — it's to make government *legible*. An informed electorate is the best accountability mechanism.
-
-> *"The goal is not to replace journalists or policy analysts. It's to give every citizen the starting point that only insiders currently have."*
-
----
-
 ## 🛠️ Tech Stack
 
 | Component | Technology |
 |-----------|-----------|
 | UI | Streamlit |
-| AI | Groq API (Llama-3-70B) |
+| AI (BYOK) | LiteLLM (OpenAI, Anthropic, Groq, OpenRouter, DeepSeek, Qwen…) |
 | Data | pandas, DuckDB |
 | Charts | Plotly Express + Graph Objects |
 | Network Graphs | NetworkX + Plotly |
@@ -166,37 +166,44 @@ The goal isn't to make government look bad — it's to make government *legible*
 
 ---
 
+## 🧠 How This Reverses Government Legibility
+
+Andrej Karpathy wrote about how AI can reverse the "legibility barrier" — the gap between data that is *technically public* and data that is *practically understandable*.
+
+California publishes enormous amounts of government data. But:
+- Budget documents are thousands of pages of tables
+- Contract databases require knowing the right queries
+- Lobbying filings are spread across dozens of PDFs
+- Bills are written in dense legal language with cross-references to dozens of prior statutes
+
+**CA GovLens closes this gap** by:
+1. **Fetching** public data automatically from official state APIs
+2. **Detecting** anomalies that would take a policy analyst days to find manually
+3. **Summarizing** bills in plain English a high-schooler can understand
+4. **Connecting** lobbying money to contracts won in a visual network graph
+5. **Briefing** residents daily on what their government spent and who benefited
+
+The BYOK model extends this philosophy: not just government transparency, but *AI transparency* — you control which model reads your data, you pay only what you use, and nothing is hidden behind a proprietary service.
+
+> *"The goal is not to replace journalists or policy analysts. It's to give every citizen the starting point that only insiders currently have."*
+
+---
+
 ## 🤝 Contributing
 
 Pull requests welcome! Especially interested in:
 
-- [ ] More CA data sources (FPPC campaign finance, court records, CPUC filings)
+- [ ] More CA data sources (FPPC campaign finance, CPUC filings)
 - [ ] City/county level data integration
 - [ ] Historical contract trend analysis
-- [ ] Email/SMS alert subscriptions
-- [ ] Better bill text extraction from leginfo
-
-```bash
-# Development setup
-git clone https://github.com/Lameda12/ca-govlens.git
-cd ca-govlens
-pip install -r requirements.txt
-streamlit run app.py
-```
+- [ ] Streaming AI responses in the bill summarizer
+- [ ] Ollama support for fully local/private analysis
 
 ---
 
 ## 📄 License
 
 MIT License — free to use, modify, and distribute.
-
----
-
-## ⭐ Acknowledgments
-
-- Inspired by Andrej Karpathy's writing on AI and legibility
-- Data provided by California state agencies under open data policies
-- Built with [Streamlit](https://streamlit.io), [Groq](https://groq.com), and [Plotly](https://plotly.com)
 
 ---
 

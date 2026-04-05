@@ -1,70 +1,189 @@
 """
-analysis.py — AI-powered analysis using Groq (Llama-3-70B).
+analysis.py — AI-powered analysis via LiteLLM (Bring Your Own Key).
 
-Provides:
-  - Bill summarization in plain English
-  - Contract anomaly detection
-  - Lobbying influence scoring
-  - Daily red-flag summary
+Supports any LiteLLM-compatible provider:
+  OpenAI, Anthropic, Groq, OpenRouter, DeepSeek, Qwen (Dashscope), and more.
+
+All API keys are stored only in st.session_state — never on disk.
 """
 
 import streamlit as st
 
 try:
-    from groq import Groq
-    _GROQ_AVAILABLE = True
+    import litellm
+    litellm.suppress_debug_info = True
+    _LITELLM_AVAILABLE = True
 except ImportError:
-    _GROQ_AVAILABLE = False
+    _LITELLM_AVAILABLE = False
 
 
-def _get_groq_client():
-    """Return a Groq client using the API key from st.secrets."""
-    if not _GROQ_AVAILABLE:
+# ── Provider catalogue ────────────────────────────────────────────────────────
+
+PROVIDERS = {
+    "OpenAI (ChatGPT)": {
+        "prefix": "openai/",
+        "default_model": "openai/gpt-4o-mini",
+        "suggestions": ["openai/gpt-4o-mini", "openai/gpt-4o", "openai/gpt-3.5-turbo"],
+        "key_hint": "sk-...",
+        "key_url": "https://platform.openai.com/api-keys",
+        "env_var": "OPENAI_API_KEY",
+    },
+    "Anthropic (Claude)": {
+        "prefix": "anthropic/",
+        "default_model": "anthropic/claude-3-haiku-20240307",
+        "suggestions": [
+            "anthropic/claude-3-haiku-20240307",
+            "anthropic/claude-3-5-sonnet-20241022",
+            "anthropic/claude-opus-4-6",
+        ],
+        "key_hint": "sk-ant-...",
+        "key_url": "https://console.anthropic.com/settings/keys",
+        "env_var": "ANTHROPIC_API_KEY",
+    },
+    "Groq (Llama / Mixtral)": {
+        "prefix": "groq/",
+        "default_model": "groq/llama3-70b-8192",
+        "suggestions": ["groq/llama3-70b-8192", "groq/llama3-8b-8192", "groq/mixtral-8x7b-32768"],
+        "key_hint": "gsk_...",
+        "key_url": "https://console.groq.com",
+        "env_var": "GROQ_API_KEY",
+    },
+    "OpenRouter (100+ models)": {
+        "prefix": "openrouter/",
+        "default_model": "openrouter/openai/gpt-4o-mini",
+        "suggestions": [
+            "openrouter/openai/gpt-4o-mini",
+            "openrouter/anthropic/claude-3-haiku",
+            "openrouter/meta-llama/llama-3-70b-instruct",
+            "openrouter/mistralai/mistral-7b-instruct",
+        ],
+        "key_hint": "sk-or-...",
+        "key_url": "https://openrouter.ai/keys",
+        "env_var": "OPENROUTER_API_KEY",
+    },
+    "DeepSeek": {
+        "prefix": "deepseek/",
+        "default_model": "deepseek/deepseek-chat",
+        "suggestions": ["deepseek/deepseek-chat", "deepseek/deepseek-coder"],
+        "key_hint": "sk-...",
+        "key_url": "https://platform.deepseek.com/api_keys",
+        "env_var": "DEEPSEEK_API_KEY",
+    },
+    "Qwen / Alibaba (Dashscope)": {
+        "prefix": "dashscope/",
+        "default_model": "dashscope/qwen-turbo",
+        "suggestions": ["dashscope/qwen-turbo", "dashscope/qwen-plus", "dashscope/qwen-max"],
+        "key_hint": "sk-...",
+        "key_url": "https://dashscope.aliyuncs.com",
+        "env_var": "DASHSCOPE_API_KEY",
+    },
+    "Custom (any LiteLLM model)": {
+        "prefix": "",
+        "default_model": "openai/gpt-4o-mini",
+        "suggestions": [],
+        "key_hint": "your-api-key",
+        "key_url": "https://docs.litellm.ai/docs/providers",
+        "env_var": "",
+    },
+}
+
+
+# ── Session state helpers ─────────────────────────────────────────────────────
+
+def _get_model() -> str:
+    return st.session_state.get("llm_model", "")
+
+
+def _get_key() -> str:
+    return st.session_state.get("llm_api_key", "")
+
+
+def llm_ready() -> bool:
+    """True only when a key has been validated this session."""
+    return bool(st.session_state.get("llm_validated", False))
+
+
+def llm_status_badge() -> str:
+    """Return a short status string for display."""
+    if llm_ready():
+        model = _get_model()
+        return f"✅ AI active · `{model}`"
+    return "⚠️ No API key — data views still work"
+
+
+# ── Core completion ───────────────────────────────────────────────────────────
+
+def _complete(prompt: str, system: str = "", max_tokens: int = 1200) -> str | None:
+    """
+    Call the user-chosen LLM via LiteLLM.
+    Returns response text, or None if unavailable / error.
+    """
+    if not _LITELLM_AVAILABLE:
         return None
-    try:
-        api_key = st.secrets.get("GROQ_API_KEY", "")
-        if not api_key or api_key.startswith("gsk_xxx"):
-            return None
-        return Groq(api_key=api_key)
-    except Exception:
+    if not llm_ready():
         return None
 
-
-def _groq_complete(prompt: str, system: str = "", max_tokens: int = 1024) -> str:
-    """Call Groq Llama-3-70B and return the response text."""
-    client = _get_groq_client()
-    if client is None:
+    model = _get_model()
+    api_key = _get_key()
+    if not model or not api_key:
         return None
+
     messages = []
     if system:
         messages.append({"role": "system", "content": system})
     messages.append({"role": "user", "content": prompt})
+
     try:
-        resp = client.chat.completions.create(
-            model="llama3-70b-8192",
+        resp = litellm.completion(
+            model=model,
+            api_key=api_key,
             messages=messages,
             max_tokens=max_tokens,
             temperature=0.3,
         )
         return resp.choices[0].message.content.strip()
     except Exception as e:
-        return f"[Groq error: {e}]"
+        st.session_state["llm_last_error"] = str(e)
+        return f"[LLM error: {e}]"
+
+
+# ── Connection test ───────────────────────────────────────────────────────────
+
+def test_llm_connection(model: str, api_key: str) -> tuple[bool, str]:
+    """
+    Send a minimal 'hello' completion to verify the key/model works.
+    Returns (success: bool, message: str).
+    """
+    if not _LITELLM_AVAILABLE:
+        return False, "litellm is not installed. Run: pip install litellm"
+    if not model or not api_key:
+        return False, "Model and API key are required."
+    try:
+        resp = litellm.completion(
+            model=model,
+            api_key=api_key,
+            messages=[{"role": "user", "content": "Reply with exactly: OK"}],
+            max_tokens=10,
+            temperature=0,
+        )
+        text = resp.choices[0].message.content.strip()
+        return True, f"Connected! Model replied: \"{text}\""
+    except Exception as e:
+        return False, f"Connection failed: {e}"
 
 
 # ── Bill Summarizer ───────────────────────────────────────────────────────────
 
 def summarize_bill(bill_number: str, bill_data: dict, zip_code: str = "") -> dict:
     """
-    Summarize a CA bill using Groq AI.
-    Returns dict with: plain_english, costs, special_interests, changes, local_impact.
-    Falls back to rule-based summary if Groq is unavailable.
+    Summarize a CA bill.
+    Uses LiteLLM if a key is validated; returns structured fallback otherwise.
     """
     system = (
         "You are a nonpartisan California policy analyst who explains government bills "
         "in plain English for everyday residents. Be concise, factual, and highlight "
         "what matters most to regular Californians. Avoid jargon."
     )
-
     zip_context = f"\nAlso note any specific impacts relevant to zip code {zip_code}." if zip_code else ""
 
     prompt = f"""Analyze this California bill and provide a structured summary:
@@ -78,7 +197,7 @@ Bill Text/Description:
 {bill_data.get('text', 'No text available')}
 {zip_context}
 
-Provide your analysis in EXACTLY this format (use these headers):
+Provide your analysis in EXACTLY this format:
 
 ## Plain English Summary
 [2-3 sentences anyone can understand]
@@ -96,12 +215,15 @@ Provide your analysis in EXACTLY this format (use these headers):
 [Concrete impact on residents, workers, families]
 """
 
-    ai_result = _groq_complete(prompt, system=system, max_tokens=1200)
+    ai_result = _complete(prompt, system=system, max_tokens=1200)
 
-    if ai_result and not ai_result.startswith("[Groq error"):
-        return {"ai_summary": ai_result, "source": "groq"}
+    if ai_result and not ai_result.startswith("[LLM error"):
+        return {"ai_summary": ai_result, "source": "litellm"}
 
-    # Rule-based fallback
+    if ai_result and ai_result.startswith("[LLM error"):
+        return {"ai_summary": f"⚠️ AI error: {ai_result}", "source": "error"}
+
+    # Fallback (no key or litellm not available)
     title = bill_data.get("title", bill_number)
     text = bill_data.get("text", "")
     return {
@@ -121,7 +243,7 @@ See the bill's chaptering notes or committee analysis for specific statutory cha
 This legislation affects California residents through changes in state policy and funding priorities.
 
 ---
-*Add your GROQ_API_KEY to .streamlit/secrets.toml for AI-powered analysis.*
+*Connect an LLM provider in the sidebar ⚙️ to enable AI-powered analysis.*
 """,
         "source": "fallback",
     }
@@ -131,17 +253,14 @@ This legislation affects California residents through changes in state policy an
 
 def detect_contract_anomalies(df) -> list[dict]:
     """
-    Flag suspicious contract patterns:
-    - No-bid contracts > $1M
-    - Repeated vendor concentration (>30% of total spend)
-    - Single vendor spikes
-    Returns list of anomaly dicts with {type, description, severity, vendor, amount}.
+    Flag suspicious contract patterns.
+    Rule-based detection always runs; AI enrichment requires a validated key.
     """
     anomalies = []
     if df is None or df.empty:
         return anomalies
 
-    # 1. No-bid contracts above threshold
+    # 1. No-bid contracts > $1M
     if "type" in df.columns and "amount" in df.columns:
         no_bid = df[
             (df["type"].str.contains("No-Bid", case=False, na=False)) &
@@ -150,18 +269,17 @@ def detect_contract_anomalies(df) -> list[dict]:
         for _, row in no_bid.iterrows():
             anomalies.append({
                 "type": "No-Bid Contract",
-                "description": f"{row.get('vendor','Unknown')} received ${row['amount']:,.0f} without competitive bidding",
+                "description": f"{row.get('vendor', 'Unknown')} received ${row['amount']:,.0f} without competitive bidding",
                 "severity": "HIGH" if row["amount"] > 10_000_000 else "MEDIUM",
                 "vendor": row.get("vendor", "Unknown"),
                 "amount": row["amount"],
                 "department": row.get("department", "Unknown"),
             })
 
-    # 2. Vendor concentration
+    # 2. Vendor concentration > 20% of total spend
     if "vendor" in df.columns and "amount" in df.columns:
         total_spend = df["amount"].sum()
-        vendor_spend = df.groupby("vendor")["amount"].sum()
-        for vendor, amount in vendor_spend.items():
+        for vendor, amount in df.groupby("vendor")["amount"].sum().items():
             share = amount / total_spend if total_spend > 0 else 0
             if share > 0.20 and amount > 5_000_000:
                 anomalies.append({
@@ -173,7 +291,7 @@ def detect_contract_anomalies(df) -> list[dict]:
                     "department": "Multiple",
                 })
 
-    # 3. Repeated no-bid vendor
+    # 3. Repeat no-bid vendor
     if "type" in df.columns and "vendor" in df.columns:
         no_bid_counts = (
             df[df["type"].str.contains("No-Bid", case=False, na=False)]
@@ -191,14 +309,14 @@ def detect_contract_anomalies(df) -> list[dict]:
                     "department": "Multiple",
                 })
 
-    # 4. AI enrichment (if Groq available)
-    if anomalies:
-        _enrich_anomalies_ai(anomalies, df)
+    # 4. AI enrichment (only if LLM connected)
+    if anomalies and llm_ready():
+        _enrich_anomalies_ai(anomalies)
 
     return anomalies
 
 
-def _enrich_anomalies_ai(anomalies: list, df):
+def _enrich_anomalies_ai(anomalies: list):
     """Add an AI-generated risk summary to the anomaly list."""
     summary_lines = "\n".join(
         f"- {a['type']}: {a['description']}" for a in anomalies[:8]
@@ -211,9 +329,8 @@ Flagged anomalies:
 In 2-3 sentences, describe the overall risk pattern and the top concern for California taxpayers.
 Be specific, factual, and avoid speculation."""
 
-    ai_text = _groq_complete(prompt, max_tokens=300)
-    if ai_text and not ai_text.startswith("[Groq error"):
-        # Attach as a special summary anomaly
+    ai_text = _complete(prompt, max_tokens=300)
+    if ai_text and not ai_text.startswith("[LLM error"):
         anomalies.insert(0, {
             "type": "AI Risk Summary",
             "description": ai_text,
@@ -227,41 +344,34 @@ Be specific, factual, and avoid speculation."""
 # ── Lobbying Influence Score ──────────────────────────────────────────────────
 
 def score_lobbying_influence(lobbying_df, contracts_df) -> list[dict]:
-    """
-    Cross-reference lobbying filings with contracts awarded.
-    Returns ranked list of {entity, lobbying_spend, contracts_won, influence_score}.
-    """
+    """Cross-reference lobbying filings with contracts awarded."""
     if lobbying_df is None or contracts_df is None:
         return []
     if lobbying_df.empty or contracts_df.empty:
         return []
 
-    # Aggregate lobbying spend per client
+    import math
+
     lob_agg = (
         lobbying_df.groupby("client")["amount_spent"]
         .sum()
         .reset_index()
         .rename(columns={"client": "entity", "amount_spent": "lobbying_spend"})
     )
-
-    # Aggregate contracts per vendor
     con_agg = (
         contracts_df.groupby("vendor")["amount"]
         .sum()
         .reset_index()
         .rename(columns={"vendor": "entity", "amount": "contracts_won"})
     )
-
     merged = lob_agg.merge(con_agg, on="entity", how="inner")
     if merged.empty:
         return []
 
-    # Simple influence score: log ratio of contracts won per lobbying dollar
-    import math
     results = []
     for _, row in merged.iterrows():
         if row["lobbying_spend"] > 0:
-            score = (row["contracts_won"] / row["lobbying_spend"])
+            score = row["contracts_won"] / row["lobbying_spend"]
             results.append({
                 "entity": row["entity"],
                 "lobbying_spend": row["lobbying_spend"],
@@ -277,7 +387,7 @@ def score_lobbying_influence(lobbying_df, contracts_df) -> list[dict]:
 # ── Daily Red Flag Summary ────────────────────────────────────────────────────
 
 def generate_daily_summary(contracts_df, lobbying_df, anomalies: list) -> str:
-    """Generate a daily red-flag bulletin using AI or fallback."""
+    """Generate a daily red-flag bulletin using AI or rule-based fallback."""
     n_anomalies = len([a for a in anomalies if a.get("severity") in ("HIGH", "MEDIUM")])
     total_no_bid = 0
     if contracts_df is not None and not contracts_df.empty and "type" in contracts_df.columns:
@@ -286,25 +396,24 @@ def generate_daily_summary(contracts_df, lobbying_df, anomalies: list) -> str:
     prompt = f"""You are a daily briefing writer for a California government watchdog.
 
 Today's data summary:
-- Total contract records analyzed: {len(contracts_df) if contracts_df is not None else 0}
-- No-bid contracts found: {total_no_bid}
+- Total contract records: {len(contracts_df) if contracts_df is not None else 0}
+- No-bid contracts: {total_no_bid}
 - Anomalies flagged: {n_anomalies}
-- Lobbying filings cross-referenced: {len(lobbying_df) if lobbying_df is not None else 0}
+- Lobbying filings: {len(lobbying_df) if lobbying_df is not None else 0}
 
 Top anomalies:
 {chr(10).join(f"• {a['type']}: {a['description'][:100]}" for a in anomalies[:3] if a.get('severity') != 'INFO')}
 
-Write a 3-bullet "Daily Red Flag Brief" that a California citizen could read in 30 seconds.
+Write a 3-bullet "Daily Red Flag Brief" a California citizen can read in 30 seconds.
 Start each bullet with an emoji. Be specific about dollar amounts where relevant."""
 
-    ai_text = _groq_complete(prompt, max_tokens=400)
-    if ai_text and not ai_text.startswith("[Groq error"):
+    ai_text = _complete(prompt, max_tokens=400)
+    if ai_text and not ai_text.startswith("[LLM error"):
         return ai_text
 
-    # Fallback
-    return f"""• **{n_anomalies} spending anomalies flagged** across {len(contracts_df) if contracts_df is not None else 0} contract records analyzed today.
+    return f"""🔴 **{n_anomalies} spending anomalies flagged** across {len(contracts_df) if contracts_df is not None else 0} contract records analyzed today.
 
-• **{total_no_bid} no-bid contracts** identified — these bypass competitive procurement and warrant scrutiny.
+🟡 **{total_no_bid} no-bid contracts** identified — these bypass competitive procurement and warrant scrutiny.
 
-• **Lobbying cross-reference active** — add your GROQ_API_KEY to enable AI-powered daily briefings with specific risk narratives.
+💡 **Connect an LLM provider** in the sidebar ⚙️ for AI-powered daily briefings with specific risk narratives.
 """
